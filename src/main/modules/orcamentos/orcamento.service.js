@@ -2,6 +2,7 @@
 const repo = require('./orcamento.repository');
 const clientes = require('../clientes/cliente.repository');
 const servicos = require('../servicos/servico.repository');
+const tiposMaoObra = require('../maoobra/maoobra.repository');
 const { transacao } = require('../../database/connection');
 const { dinheiro, texto } = require('../ipc');
 
@@ -50,7 +51,9 @@ function montar(dados) {
   if (maoObraItens.length > 1) throw new Error('Informe apenas um tipo de mão de obra por orçamento.');
 
   maoObraItens.forEach((linha) => {
-    if (!linha.tipo_id || !linha.descricao) throw new Error('Selecione o tipo de mão de obra.');
+    // Tipo excluído na página Mão de Obra: o orçamento continua com o nome que já tinha
+    if (linha.tipo_id && !tiposMaoObra.obter(linha.tipo_id)) linha.tipo_id = null;
+    if (!linha.descricao) throw new Error('Selecione o tipo de mão de obra.');
     if (linha.quantidade <= 0) throw new Error(`Informe a quantidade de "${linha.descricao}".`);
     if (linha.unitario < 0) throw new Error(`O valor de "${linha.descricao}" não pode ser negativo.`);
     linha.total = dinheiro(linha.quantidade * linha.unitario);

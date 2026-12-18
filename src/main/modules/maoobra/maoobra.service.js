@@ -1,7 +1,23 @@
 // Regras de negócio: tipos de mão de obra
-// Os 6 tipos são fixos (criados pelo sistema). Só o valor de cada um pode ser alterado.
+// O cliente pode cadastrar, editar e excluir os tipos (inclusive os 6 que vêm de fábrica).
 const repo = require('./maoobra.repository');
 const { texto, dinheiro } = require('../ipc');
+
+function validar(dados) {
+  const tipo = {
+    descricao: texto(dados.descricao),
+    unidade: texto(dados.unidade) || 'un',
+    preco: dinheiro(dados.preco),
+  };
+  if (!tipo.descricao) throw new Error('Informe o tipo de mão de obra.');
+  if (tipo.preco < 0) throw new Error('O valor não pode ser negativo.');
+
+  const repetido = repo
+    .listar(tipo.descricao)
+    .find((t) => t.descricao.toLowerCase() === tipo.descricao.toLowerCase() && String(t.id) !== String(dados.id));
+  if (repetido) throw new Error(`Já existe um tipo de mão de obra chamado "${repetido.descricao}".`);
+  return tipo;
+}
 
 function listar(busca) {
   return repo.listar(texto(busca));
@@ -12,18 +28,20 @@ function obter(id) {
 }
 
 function salvar(dados) {
-  const atual = dados.id ? repo.obter(dados.id) : null;
-  if (!atual) throw new Error('Os tipos de mão de obra são fixos. Só é possível alterar o valor.');
-
-  const preco = dinheiro(dados.preco);
-  if (preco < 0) throw new Error('O valor não pode ser negativo.');
-
-  repo.atualizar(atual.id, { descricao: atual.descricao, unidade: atual.unidade, preco });
-  return repo.obter(atual.id);
+  const tipo = validar(dados);
+  if (dados.id) {
+    if (!repo.obter(dados.id)) throw new Error('Tipo de mão de obra não encontrado.');
+    repo.atualizar(dados.id, tipo);
+    return repo.obter(dados.id);
+  }
+  return repo.obter(repo.inserir(tipo));
 }
 
-function excluir() {
-  throw new Error('Os tipos de mão de obra são fixos e não podem ser excluídos.');
+// Os orçamentos guardam uma cópia do nome, da unidade e do valor,
+// então excluir um tipo não altera os orçamentos já feitos.
+function excluir(id) {
+  repo.excluir(id);
+  return true;
 }
 
 module.exports = { listar, obter, salvar, excluir };

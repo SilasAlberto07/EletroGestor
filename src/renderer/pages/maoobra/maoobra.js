@@ -1,4 +1,5 @@
 // Cadastro dos tipos de mão de obra (usados na lista "Mão de Obra" do orçamento)
+// O cliente pode cadastrar, editar e excluir os tipos à vontade.
 import { criarPaginaCrud } from '../../components/crudPage.js';
 import { esc } from '../../js/utils/dom.js';
 import { formatarMoeda } from '../../js/utils/moeda.js';
@@ -17,12 +18,9 @@ const pagina = criarPaginaCrud({
   singular: 'tipo de mão de obra',
   api: window.api.maoObra,
   campoNome: 'descricao',
-  // Os 6 tipos são fixos: só o valor de cada um pode ser alterado
-  permitirNovo: false,
-  acoes: ['editar'],
   campos: [
-    { nome: 'descricao', rotulo: 'Tipo de mão de obra', inteira: true, somenteLeitura: true },
-    { nome: 'unidade', rotulo: 'Cobrado por', tipo: 'select', opcoes: UNIDADES, somenteLeitura: true },
+    { nome: 'descricao', rotulo: 'Tipo de mão de obra', obrigatorio: true, inteira: true },
+    { nome: 'unidade', rotulo: 'Cobrado por', tipo: 'select', opcoes: UNIDADES, padrao: 'un' },
     { nome: 'preco', rotulo: 'Valor (R$)', tipo: 'dinheiro' },
   ],
   colunas: [

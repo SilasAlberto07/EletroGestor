@@ -68,10 +68,17 @@ export async function montarFormOrcamento(raiz, { id = null, compacto = false, a
   }
 
   // Orçamento antigo (mão de obra sem tipo): mantém quantidade e valor,
-  // mas pede para escolher um dos tipos ao salvar
+  // mas pede para escolher um dos tipos ao salvar.
+  // Se o tipo foi excluído na página Mão de Obra, a linha continua como estava
+  // (o orçamento guarda o nome, a unidade e o valor), para não perder nada.
   function deMaoObra(linha) {
     const tipo = tiposMaoObra.find((t) => t.id == linha.tipo_id);
-    return tipo ? { ...linha } : { ...linha, tipo_id: null, descricao: '', unidade: '' };
+    if (tipo) return { ...linha };
+    if (linha.id && linha.descricao) {
+      const guardada = { ...linha, tipo_id: null, removido: true };
+      return { ...guardada, original: { ...guardada } };
+    }
+    return { ...linha, tipo_id: null, descricao: '', unidade: '' };
   }
 
   async function carregar(orcamentoId) {
@@ -180,6 +187,7 @@ export async function montarFormOrcamento(raiz, { id = null, compacto = false, a
   function opcoesMaoObra(linha) {
     return `
       <option value="">Selecione o tipo de mão de obra...</option>
+      ${linha.original ? `<option value="removido" ${linha.removido ? 'selected' : ''}>${esc(linha.original.descricao)} (tipo excluído)</option>` : ''}
       ${tiposMaoObra
         .map((t) => `<option value="${t.id}" ${t.id == linha.tipo_id ? 'selected' : ''}>${esc(t.descricao)}</option>`)
         .join('')}`;
@@ -291,13 +299,18 @@ export async function montarFormOrcamento(raiz, { id = null, compacto = false, a
       const tr = alvo.closest('tr[data-m]');
       const linha = estado.maoObra[tr.dataset.m];
       const tipo = tiposMaoObra.find((t) => t.id == alvo.value);
-      if (tipo) {
+      if (alvo.value === 'removido' && linha.original) {
+        // Voltou para o tipo que foi excluído: restaura como estava no orçamento
+        Object.assign(linha, linha.original, { removido: true });
+        tr.querySelector('[data-mo=quantidade]').value = linha.quantidade ? formatarQuantidade(linha.quantidade) : '';
+      } else if (tipo) {
         linha.tipo_id = tipo.id;
         linha.descricao = tipo.descricao;
         linha.unidade = tipo.unidade;
         linha.unitario = tipo.preco;
+        linha.removido = false;
       } else {
-        Object.assign(linha, linhaMaoObraVazia());
+        Object.assign(linha, linhaMaoObraVazia(), { removido: false });
         tr.querySelector('[data-mo=quantidade]').value = '';
       }
       tr.querySelector('.qtd span').textContent = linha.unidade;
